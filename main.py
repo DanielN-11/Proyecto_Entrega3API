@@ -124,8 +124,8 @@ def crear_resena(datos: dict):
         raise HTTPException(status_code=400, detail="La calificación debe estar entre 1 y 5")
 
     existente = resenas_col.find_one({
-        "id_reserva": datos["id_reserva"],
-        "id_cliente": datos["id_cliente"],
+        "id_reserva": int(datos["id_reserva"]),
+        "id_cliente": str(datos["id_cliente"]),
         "estado": {"$ne": "eliminada"}
     })
 
@@ -138,14 +138,14 @@ def crear_resena(datos: dict):
     ahora = datetime.utcnow()
 
     nueva_resena = {
-        "id_reserva": datos["id_reserva"],
-        "id_cliente": datos["id_cliente"],
-        "id_hotel": datos["id_hotel"],
-        "nombre_hotel": datos["nombre_hotel"],
-        "id_ciudad": datos["id_ciudad"],
-        "nombre_ciudad": datos["nombre_ciudad"],
+        "id_reserva": int(datos["id_reserva"]),
+        "id_cliente": str(datos["id_cliente"]),
+        "id_hotel": int(datos["id_hotel"]),
+        "nombre_hotel": str(datos["nombre_hotel"]),
+        "id_ciudad": int(datos["id_ciudad"]),
+        "nombre_ciudad": str(datos["nombre_ciudad"]),
         "calificacion": int(datos["calificacion"]),
-        "texto": datos["texto"],
+        "texto": str(datos["texto"]),
         "fecha_creacion": ahora,
         "fecha_actualizacion": ahora,
         "estado": "publicada",
