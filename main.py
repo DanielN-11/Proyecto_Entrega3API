@@ -9,8 +9,12 @@ app = FastAPI(title="API Dann-Alpes Reseñas")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
+    allow_origins=[
+        "https://iacademy2.oracle.com",
+        "https://apex.oracle.com"
+    ],
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["*"],
 )
 
@@ -29,15 +33,28 @@ def object_id(id_str: str):
         raise HTTPException(status_code=400, detail="ID inválido")
 
 
+def convertir_documento(obj):
+    if isinstance(obj, ObjectId):
+        return str(obj)
+
+    if isinstance(obj, datetime):
+        return obj.isoformat()
+
+    if isinstance(obj, list):
+        return [convertir_documento(item) for item in obj]
+
+    if isinstance(obj, dict):
+        return {key: convertir_documento(value) for key, value in obj.items()}
+
+    return obj
+
+
 def limpiar_id(doc):
-    if doc and "_id" in doc:
-        doc["_id"] = str(doc["_id"])
-    return doc
+    return convertir_documento(doc)
 
 
 def limpiar_lista(docs):
-    return [limpiar_id(doc) for doc in docs]
-
+    return [convertir_documento(doc) for doc in docs]
 
 @app.get("/")
 def inicio():
@@ -46,6 +63,9 @@ def inicio():
         "colecciones": ["resenas", "votos_utilidad"]
     }
 
+@app.options("/{path:path}")
+def options_handler(path: str):
+    return {"message": "OK"}
 
 # ============================================================
 # RF4 - Consultar reseñas públicas de un hotel
@@ -139,7 +159,7 @@ def crear_resena(datos: dict):
 
     return {
         "mensaje": "Reseña creada correctamente",
-        "resena": nueva_resena
+        "resena": limpiar_id(nueva_resena)
     }
 
 
@@ -237,7 +257,7 @@ def marcar_resena_util(id_resena: str, datos: dict):
 
     return {
         "mensaje": "Voto de utilidad registrado",
-        "voto": voto
+        "voto": limpiar_id(voto)
     }
 
 
@@ -305,7 +325,7 @@ def responder_resena(id_resena: str, datos: dict):
 
     return {
         "mensaje": "Respuesta del administrador guardada correctamente",
-        "respuesta": respuesta
+        "respuesta": limpiar_id(respuesta)
     }
 
 
@@ -409,7 +429,7 @@ def top_hoteles(
         doc["id_hotel"] = doc.pop("_id")
         doc["calificacion_promedio"] = round(doc["calificacion_promedio"], 2)
 
-    return resultado
+    return limpiar_lista(resultado)
 
 
 # ============================================================
