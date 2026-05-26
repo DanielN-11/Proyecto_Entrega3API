@@ -176,6 +176,23 @@ def crear_resena(datos: dict):
     }
 
 
+# RF2 - Consultar una reseña para editarla
+
+@app.get("/resenas/{id_resena}")
+def obtener_resena(id_resena: str):
+    oid = object_id(id_resena)
+
+    resena = resenas_col.find_one({"_id": oid})
+
+    if not resena:
+        raise HTTPException(
+            status_code=404,
+            detail="Reseña no encontrada"
+        )
+
+    return limpiar_id(resena)
+
+
 # RF2 - Editar reseña
 
 @app.put("/resenas/{id_resena}")
