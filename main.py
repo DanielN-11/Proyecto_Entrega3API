@@ -5,7 +5,12 @@ from bson import ObjectId
 from datetime import datetime
 import os
 
+# Configuración inicial
+
 app = FastAPI(title="API Dann-Alpes Reseñas")
+
+
+# Configuración de CORS
 
 app.add_middleware(
     CORSMiddleware,
@@ -18,6 +23,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+# Conexión a MongoDB
+
 client = MongoClient(os.environ["MONGO_URI"])
 
 db = client["ISIS2304C22202610"]
@@ -25,6 +33,8 @@ db = client["ISIS2304C22202610"]
 resenas_col = db["resenas"]
 votos_col = db["votos_utilidad"]
 
+
+# Funciones auxiliares
 
 def object_id(id_str: str):
     try:
@@ -56,6 +66,9 @@ def limpiar_id(doc):
 def limpiar_lista(docs):
     return [convertir_documento(doc) for doc in docs]
 
+
+# Página inicial
+
 @app.get("/")
 def inicio():
     return {
@@ -63,13 +76,15 @@ def inicio():
         "colecciones": ["resenas", "votos_utilidad"]
     }
 
+
+# Respuesta para preflight CORS
+
 @app.options("/{path:path}")
 def options_handler(path: str):
     return {"message": "OK"}
 
-# ============================================================
+
 # RF4 - Consultar reseñas públicas de un hotel
-# ============================================================
 
 @app.get("/hoteles/{id_hotel}/resenas")
 def consultar_resenas_hotel(
@@ -99,9 +114,7 @@ def consultar_resenas_hotel(
     return limpiar_lista(resenas)
 
 
-# ============================================================
 # RF1 - Crear reseña
-# ============================================================
 
 @app.post("/resenas")
 def crear_resena(datos: dict):
@@ -163,9 +176,7 @@ def crear_resena(datos: dict):
     }
 
 
-# ============================================================
 # RF2 - Editar reseña
-# ============================================================
 
 @app.put("/resenas/{id_resena}")
 def editar_resena(id_resena: str, datos: dict):
@@ -174,7 +185,7 @@ def editar_resena(id_resena: str, datos: dict):
     actualizacion = {}
 
     if "texto" in datos:
-        actualizacion["texto"] = datos["texto"]
+        actualizacion["texto"] = str(datos["texto"])
 
     if "calificacion" in datos:
         if not (1 <= int(datos["calificacion"]) <= 5):
@@ -197,9 +208,7 @@ def editar_resena(id_resena: str, datos: dict):
     return {"mensaje": "Reseña actualizada correctamente"}
 
 
-# ============================================================
 # RF3 - Eliminar reseña por cliente
-# ============================================================
 
 @app.delete("/resenas/{id_resena}")
 def eliminar_resena_cliente(id_resena: str):
@@ -221,9 +230,7 @@ def eliminar_resena_cliente(id_resena: str):
     return {"mensaje": "Reseña eliminada correctamente"}
 
 
-# ============================================================
 # RF5 - Marcar reseña como útil
-# ============================================================
 
 @app.post("/resenas/{id_resena}/util")
 def marcar_resena_util(id_resena: str, datos: dict):
@@ -232,9 +239,11 @@ def marcar_resena_util(id_resena: str, datos: dict):
     if "id_usuario" not in datos:
         raise HTTPException(status_code=400, detail="Falta id_usuario")
 
+    id_usuario = str(datos["id_usuario"])
+
     voto_existente = votos_col.find_one({
         "id_resena": id_resena,
-        "id_usuario": datos["id_usuario"]
+        "id_usuario": id_usuario
     })
 
     if voto_existente:
@@ -242,7 +251,7 @@ def marcar_resena_util(id_resena: str, datos: dict):
 
     voto = {
         "id_resena": id_resena,
-        "id_usuario": datos["id_usuario"],
+        "id_usuario": id_usuario,
         "fecha_voto": datetime.utcnow()
     }
 
@@ -261,9 +270,7 @@ def marcar_resena_util(id_resena: str, datos: dict):
     }
 
 
-# ============================================================
-# RF6 - Historial de reseñas propias
-# ============================================================
+# RF6 - Consultar historial de reseñas propias
 
 @app.get("/clientes/{id_cliente}/resenas")
 def historial_resenas_cliente(
@@ -277,16 +284,14 @@ def historial_resenas_cliente(
 
     resenas = list(
         resenas_col.find(
-            {"id_cliente": id_cliente}
+            {"id_cliente": str(id_cliente)}
         ).sort(sort)
     )
 
     return limpiar_lista(resenas)
 
 
-# ============================================================
-# RF7 - Responder reseña por administrador
-# ============================================================
+# RF7 - Responder reseña
 
 @app.put("/admin/resenas/{id_resena}/respuesta")
 def responder_resena(id_resena: str, datos: dict):
@@ -298,8 +303,8 @@ def responder_resena(id_resena: str, datos: dict):
     ahora = datetime.utcnow()
 
     respuesta = {
-        "id_admin": datos["id_admin"],
-        "texto": datos["texto"],
+        "id_admin": int(datos["id_admin"]),
+        "texto": str(datos["texto"]),
         "fecha_publicacion": ahora,
         "fecha_actualizacion": ahora
     }
@@ -329,9 +334,7 @@ def responder_resena(id_resena: str, datos: dict):
     }
 
 
-# ============================================================
-# RF8 - Eliminar / moderar reseña por administrador
-# ============================================================
+# RF8 - Eliminar o moderar reseña por administrador
 
 @app.put("/admin/resenas/{id_resena}/eliminar")
 def eliminar_resena_admin(id_resena: str):
@@ -353,10 +356,7 @@ def eliminar_resena_admin(id_resena: str):
     return {"mensaje": "Reseña eliminada/moderada por administrador"}
 
 
-# ============================================================
 # RF9 - Destacar reseña
-# Solo una reseña destacada por hotel
-# ============================================================
 
 @app.put("/admin/resenas/{id_resena}/destacar")
 def destacar_resena(id_resena: str):
@@ -382,9 +382,7 @@ def destacar_resena(id_resena: str):
     return {"mensaje": "Reseña destacada correctamente"}
 
 
-# ============================================================
 # RFC1 - Top hoteles por calificación
-# ============================================================
 
 @app.get("/reportes/top-hoteles")
 def top_hoteles(
@@ -432,9 +430,7 @@ def top_hoteles(
     return limpiar_lista(resultado)
 
 
-# ============================================================
-# RFC2 - Evolución reputación hotel
-# ============================================================
+# RFC2 - Evolución de reputación de un hotel
 
 @app.get("/reportes/hoteles/{id_hotel}/evolucion")
 def evolucion_hotel(id_hotel: int, anio: int = 2026):
@@ -481,12 +477,10 @@ def evolucion_hotel(id_hotel: int, anio: int = 2026):
         }
     ]
 
-    return list(resenas_col.aggregate(pipeline))
+    return limpiar_lista(list(resenas_col.aggregate(pipeline)))
 
 
-# ============================================================
 # RFC3 - Perfil comparativo de hoteles por ciudad
-# ============================================================
 
 @app.get("/reportes/ciudades/{id_ciudad}/perfil")
 def perfil_ciudad(id_ciudad: int):
@@ -615,4 +609,4 @@ def perfil_ciudad(id_ciudad: int):
         }
     ]
 
-    return list(resenas_col.aggregate(pipeline))
+    return limpiar_lista(list(resenas_col.aggregate(pipeline)))
